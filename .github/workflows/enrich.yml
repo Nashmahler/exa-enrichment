@@ -1,0 +1,73 @@
+name: Enrich
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "seed = add sample companies, plan = search Exa and preview (no writes), apply = write an approved plan"
+        type: choice
+        options: [plan, apply, seed]
+        default: plan
+      approve:
+        description: "apply only: the plan id shown at the bottom of the plan run's summary"
+        required: false
+        default: ""
+      plan_run_id:
+        description: "apply only: the run id of that plan run (the number in its URL after /runs/)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read   # lets apply download the plan file saved by an earlier plan run
+
+jobs:
+  enrich:
+    runs-on: ubuntu-latest
+    env:
+      EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+      HUBSPOT_SERVICE_KEY: ${{ secrets.HUBSPOT_SERVICE_KEY }}
+      ACTION: ${{ inputs.action }}
+      APPROVE: ${{ inputs.approve }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+      - name: Seed sample companies
+        if: inputs.action == 'seed'
+        run: python -m enrich seed --yes
+
+      - name: Plan (no HubSpot writes)
+        if: inputs.action == 'plan'
+        run: |
+          python -m enrich plan
+          cat runs/plan.md >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Plan run id for Apply: \`${{ github.run_id }}\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save plan file
+        if: inputs.action == 'plan'
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: runs/plan.json
+          retention-days: 3
+
+      - name: Get the approved plan
+        if: inputs.action == 'apply'
+        uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: runs
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+      - name: Apply (writes only if the plan id matches)
+        if: inputs.action == 'apply'
+        run: python -m enrich apply --approve "$APPROVE" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run log
+        if: always()
+        run: cat runs/runs.jsonl 2>/dev/null || true
