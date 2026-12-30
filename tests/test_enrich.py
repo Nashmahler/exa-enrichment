@@ -232,3 +232,19 @@ def test_bad_key_stops_with_a_clear_message():
     s = FakeSession({("GET", f"{HS}/crm/v3/objects/companies"): [Resp(401, {"message": "no"})]})
     with pytest.raises(RuntimeError, match="HubSpot rejected the key"):
         HubSpot(s, "pat-na1-x").check_auth()
+
+
+def test_descriptions_naming_people_are_rejected():
+    page = "Retool is a series C company founded in 2017 by David Hsu. Acme builds payment rails for marketplaces."
+    ok, bad = check([fact("description", "x", "Retool is a series C company founded in 2017 by David Hsu."),
+                     fact("description", "y", "Acme builds payment rails for marketplaces.")], {URL: page}, FIELDS)
+    assert [f["value"] for f in ok] == ["Acme builds payment rails for marketplaces."]
+    assert bad[0]["reason"] == "description names a person (company facts only)"
+
+
+def test_homepage_quotes_are_labeled_as_exa_profile():
+    from enrich.hubspot import source_label
+    assert source_label("https://vercel.com/", "vercel.com") == "Exa's profile of vercel.com"
+    assert source_label("https://www.vercel.com", "vercel.com") == "Exa's profile of vercel.com"
+    assert source_label("https://vercel.com/about", "vercel.com") == "vercel.com"
+    assert source_label("https://pitchbook.com/profiles/x", "vercel.com") == "pitchbook.com"

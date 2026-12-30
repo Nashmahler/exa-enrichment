@@ -66,7 +66,7 @@ def render(plan: dict) -> str:
             label = r["property"] or r["field"]
             what = {"fill": f"**fill** → {r['new']}", "same": "already matches", "note": f"note only → {r['new']}",
                     "conflict": f"**CONFLICT**: HubSpot has `{r['current']}`, source says `{r['new']}` (not written)"}
-            out.append(f"- {label}: {what[r['action']]}  \n  > \"{r['quote']}\" ([source]({r['url']}))")
+            out.append(f"- {label}: {what[r['action']]}  \n  > \"{r['quote']}\" ([{r.get('source', 'source')}]({r['url']}))")
         out.append("")
     if plan["rejected"]:
         out += ["## Rejected by the quote check", ""]

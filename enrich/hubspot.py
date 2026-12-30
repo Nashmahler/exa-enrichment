@@ -99,20 +99,32 @@ def plan_company(company: dict, verified: list[dict]) -> list[dict]:
         prop = FIELD_MAP.get(f["field"])
         if not prop:  # funding has no standard HubSpot field; it goes in the note
             rows.append({"field": f["field"], "property": None, "current": None, "new": f["value"],
-                         "action": "note", "quote": f["quote"], "url": f["url"]})
+                         "action": "note", "quote": f["quote"], "url": f["url"],
+                         "source": source_label(f["url"], company.get("domain"))})
             continue
         cur = company.get(prop)
         action = "fill" if blank(cur) else ("same" if same(prop, cur, f["value"]) else "conflict")
         rows.append({"field": f["field"], "property": prop, "current": cur, "new": f["value"], "action": action,
-                     "quote": f["quote"], "url": f["url"]})
+                     "quote": f["quote"], "url": f["url"], "source": source_label(f["url"], company.get("domain"))})
     return rows
+
+
+def source_label(url: str, domain: str | None) -> str:
+    """A quote cited to the company's own homepage is text from Exa's index for that page, which can include
+    company data that isn't visible on the site, so it's labeled as Exa's profile rather than 'the company said'."""
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    host = (u.hostname or "").removeprefix("www.")
+    if domain and host == domain.lower().removeprefix("www.") and u.path in ("", "/"):
+        return f"Exa's profile of {host}"
+    return host or url
 
 
 def note_body(name: str, written: list[dict], extra: list[dict]) -> str:
     lines = [f"<p><b>Enriched with Exa</b> ({datetime.now(timezone.utc):%Y-%m-%d}). Each value quotes its source.</p><ul>"]
     for r in written + extra:
         label = r["property"] or r["field"]
-        lines.append(f'<li><b>{label}</b>: {r["new"]} &mdash; "{r["quote"]}" (<a href="{r["url"]}">source</a>)</li>')
+        lines.append(f'<li><b>{label}</b>: {r["new"]} &mdash; "{r["quote"]}" (<a href="{r["url"]}">{r.get("source", "source")}</a>)</li>')
     return "".join(lines) + "</ul>"
 
 

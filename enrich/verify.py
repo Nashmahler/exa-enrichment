@@ -28,6 +28,15 @@ def _number_in(n: int, quote: str) -> bool:
     return False
 
 
+PERSON_WORDS = re.compile(r"\b(founded by|co-?founders?|founders?|ceo|cto|coo|cfo|chief executive|president)\b", re.I)
+BY_NAME = re.compile(r"\bby [A-Z][a-z]+ [A-Z][a-z]+")
+
+
+def names_a_person(text: str) -> bool:
+    """Crude on purpose: any founder/executive wording or 'by First Last' is treated as naming a person."""
+    return bool(PERSON_WORDS.search(text) or BY_NAME.search(text))
+
+
 def clean_value(field: str, value: str, quote: str) -> tuple[str | None, str]:
     """(value to write, "") if the value is really in the quote, else (None, reason)."""
     q = norm(quote)
@@ -41,7 +50,11 @@ def clean_value(field: str, value: str, quote: str) -> tuple[str | None, str]:
         return (str(n), "") if re.search(rf"(?<!\d){n}(?!\d)", q) else (None, "year not in quote")
     if field == "description":
         # The description we write IS the quote, so it is the source's own words, not a paraphrase.
-        return (q, "") if len(q) <= MAX_DESCRIPTION else (None, "quote too long for a description")
+        if len(q) > MAX_DESCRIPTION:
+            return None, "quote too long for a description"
+        if names_a_person(q):
+            return None, "description names a person (company facts only)"
+        return q, ""
     if field == "funding":
         n = _number(value)
         if n is not None and not _number_in(n, q):
