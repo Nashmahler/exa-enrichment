@@ -104,6 +104,12 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     session = requests.Session()
     hs = HubSpot(session)
+    try:
+        hs.check_auth()
+    except RuntimeError as e:
+        log({"cmd": args.cmd, "failed": str(e)})
+        print(f"Stopped before doing anything: {e}")
+        return 1
 
     if args.cmd == "seed":
         if not args.yes:

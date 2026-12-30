@@ -14,12 +14,35 @@ READ_PROPS = ["name", "domain", *FIELD_MAP.values()]
 NOTE_TO_COMPANY = 190  # HubSpot-defined association type: note -> company
 
 
+def clean_key(key: str) -> str:
+    """Forgive common paste slips: spaces, newlines, quotes, or 'Bearer ' pasted in front."""
+    key = key.strip().strip('"').strip("'").strip()
+    return key[7:].strip() if key.lower().startswith("bearer ") else key
+
+
+def key_shape(key: str) -> str:
+    """Safe to print: the first part before the first dash and the length, never the key itself."""
+    head = key.split("-")[0] if "-" in key else key[:3]
+    return f"starts with '{head[:7]}-', {len(key)} characters, {'has' if '*' in key else 'no'} asterisks"
+
+
 class HubSpot:
     def __init__(self, session, key: str | None = None):
         self.session = session
-        self.key = key or os.environ.get("HUBSPOT_SERVICE_KEY", "")
+        self.key = clean_key(key or os.environ.get("HUBSPOT_SERVICE_KEY", ""))
         if not self.key:
             raise RuntimeError("HUBSPOT_SERVICE_KEY is not set")
+
+    def check_auth(self) -> None:
+        """One cheap read first, so a bad key fails with a clear message instead of a stack trace."""
+        try:
+            self._call("GET", "/crm/v3/objects/companies", params={"limit": 1})
+        except HTTPFailure as e:
+            if e.status in (401, 403):
+                raise RuntimeError(f"HubSpot rejected the key ({e.status}). Stored key looks like: {key_shape(self.key)}. "
+                                   "Copy it again from Development > Keys > Service keys > your key > Show/Copy, "
+                                   "and check it has crm.objects.companies.read and .write.") from None
+            raise
 
     def _call(self, method, path, **kw):
         return call(self.session, method, BASE + path,

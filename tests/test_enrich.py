@@ -218,3 +218,17 @@ def test_missing_keys_fail_loudly(monkeypatch):
         Exa(FakeSession({}))
     with pytest.raises(RuntimeError):
         HubSpot(FakeSession({}))
+
+
+def test_key_paste_slips_are_forgiven_and_shape_never_shows_the_key():
+    from enrich.hubspot import clean_key, key_shape
+    assert clean_key(" Bearer pat-na1-abc-123\n") == "pat-na1-abc-123"
+    assert clean_key('"pat-na1-abc"') == "pat-na1-abc"
+    shape = key_shape("pat-na1-secretvalue-1234")
+    assert "secretvalue" not in shape and "starts with 'pat-'" in shape and "24 characters" in shape
+
+
+def test_bad_key_stops_with_a_clear_message():
+    s = FakeSession({("GET", f"{HS}/crm/v3/objects/companies"): [Resp(401, {"message": "no"})]})
+    with pytest.raises(RuntimeError, match="HubSpot rejected the key"):
+        HubSpot(s, "pat-na1-x").check_auth()
