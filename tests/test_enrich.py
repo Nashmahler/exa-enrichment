@@ -248,3 +248,11 @@ def test_homepage_quotes_are_labeled_as_exa_profile():
     assert source_label("https://www.vercel.com", "vercel.com") == "Exa's profile of vercel.com"
     assert source_label("https://vercel.com/about", "vercel.com") == "vercel.com"
     assert source_label("https://pitchbook.com/profiles/x", "vercel.com") == "pitchbook.com"
+
+
+def test_description_must_name_the_company():
+    page = "It operates as a developer of internal tools. Acme builds payment rails."
+    ok, bad = check([fact("description", "x", "It operates as a developer of internal tools."),
+                     fact("description", "y", "Acme builds payment rails.")], {URL: page}, FIELDS, "Acme")
+    assert [f["value"] for f in ok] == ["Acme builds payment rails."]
+    assert bad[0]["reason"] == "description doesn't name the company"

@@ -47,7 +47,7 @@ def make_plan(hs: HubSpot, exa: Exa, limit: int | None = None) -> dict:
         except HTTPFailure as e:
             failed.append({"name": c["name"], "error": f"Exa {e}"})
             continue
-        ok, bad = check(found["facts"], found["pages"], FIELDS)
+        ok, bad = check(found["facts"], found["pages"], FIELDS, c["name"])
         rejected += [{"company": c["name"], **r} for r in bad]
         entries.append({"id": c["id"], "name": c["name"], "domain": c["domain"], "changes": plan_company(c, ok)})
     return {"plan_id": plan_id(entries), "created": datetime.now(timezone.utc).isoformat(), "entries": entries,

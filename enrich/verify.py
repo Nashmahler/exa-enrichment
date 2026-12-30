@@ -37,7 +37,7 @@ def names_a_person(text: str) -> bool:
     return bool(PERSON_WORDS.search(text) or BY_NAME.search(text))
 
 
-def clean_value(field: str, value: str, quote: str) -> tuple[str | None, str]:
+def clean_value(field: str, value: str, quote: str, company: str = "") -> tuple[str | None, str]:
     """(value to write, "") if the value is really in the quote, else (None, reason)."""
     q = norm(quote)
     if field == "employees":
@@ -54,6 +54,8 @@ def clean_value(field: str, value: str, quote: str) -> tuple[str | None, str]:
             return None, "quote too long for a description"
         if names_a_person(q):
             return None, "description names a person (company facts only)"
+        if company and company.casefold() not in q.casefold():
+            return None, "description doesn't name the company"
         return q, ""
     if field == "funding":
         n = _number(value)
@@ -64,7 +66,7 @@ def clean_value(field: str, value: str, quote: str) -> tuple[str | None, str]:
     return (v, "") if v and v.casefold() in q.casefold() else (None, f"{field} not in quote")
 
 
-def check(facts: list, pages: dict[str, str], fields: list[str]) -> tuple[list[dict], list[dict]]:
+def check(facts: list, pages: dict[str, str], fields: list[str], company: str = "") -> tuple[list[dict], list[dict]]:
     """Split Exa's facts into (verified, rejected). Keeps the first verified fact per field."""
     verified, rejected, seen = [], [], set()
     normed = {u: norm(t) for u, t in pages.items()}
@@ -83,7 +85,7 @@ def check(facts: list, pages: dict[str, str], fields: list[str]) -> tuple[list[d
         elif quote not in normed[url]:
             reason = "quote not word for word on the cited page"
         if not reason:
-            clean, reason = clean_value(field, value, quote)
+            clean, reason = clean_value(field, value, quote, company)
         row = {"field": field, "value": value, "quote": quote, "url": url}
         if reason:
             rejected.append({**row, "reason": reason})
