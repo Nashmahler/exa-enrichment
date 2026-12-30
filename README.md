@@ -8,6 +8,8 @@ Fills in missing company fields in HubSpot (headquarters, employee count, foundi
 
 It's also safe to run twice. A second `apply` finds the fields already filled and writes nothing, not even a duplicate note.
 
+![A Vercel company record in HubSpot with the city filled in and an "Enriched with Exa" note](docs/hubspot-vercel.png)
+
 ## How a run works
 
 ```
